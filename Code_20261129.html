@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>校园商服观测站｜商铺规模与人员结构分析</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {margin:0;padding:0;box-sizing:border-box;font-family:"Microsoft Yahei",sans-serif;}
+        body {background:#f4f7fa;overflow:hidden;height:100vh;}
+        .slide-wrap {width:100vw;height:100vh;position:relative;overflow:hidden;}
+        .slide-container {display:flex;width:600vw;height:100%;transition:transform 0.5s ease;}
+        .slide {width:100vw;height:100vh;padding:40px 60px;flex-shrink:0;}
+        .slide-title {font-size:28px;font-weight:bold;color:#222;margin-bottom:24px;border-left:5px solid #2563eb;padding-left:12px;}
+        .control-bar {position:fixed;bottom:30px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:20px;z-index:99;}
+        .btn {padding:8px 18px;border:none;background:#2563eb;color:#fff;border-radius:6px;cursor:pointer;font-size:15px;}
+        .btn:hover {background:#1d4ed8;}
+        .dot-group {display:flex;gap:10px;}
+        .dot {width:12px;height:12px;border-radius:50%;background:#c9d6e8;cursor:pointer;}
+        .dot.active {background:#2563eb;}
+        .card {background:#fff;border-radius:12px;padding:24px;box-shadow:0 2px 12px #00000010;}
+        .grid-row {display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+        .grid-3 {display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:20px;}
+        .form-item {margin-bottom:14px;}
+        label {display:block;margin-bottom:6px;color:#444;font-size:14px;}
+        input,select {width:100%;padding:10px;border:1px solid #ddd;border-radius:6px;font-size:15px;}
+        table {width:100%;border-collapse:collapse;margin-top:10px;font-size:14px;}
+        th,td {border:1px solid #e5e7eb;padding:10px;text-align:center;}
+        th {background:#eff6ff;color:#1e40af;}
+        .cover {display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(135deg,#2563eb,#4f46e5);color:white;text-align:center;}
+        .cover h1 {font-size:48px;margin-bottom:16px;}
+        .cover p {font-size:18px;opacity:0.9;}
+        .legend-box {margin-top:30px;background:rgba(255,255,255,0.2);padding:20px;border-radius:10px;}
+        .stat-card {padding:20px;text-align:center;}
+        .stat-card .num {font-size:32px;font-weight:bold;color:#2563eb;margin:6px 0;}
+        .del-btn {background:#ef4444;color:white;border:none;padding:4px 8px;border-radius:4px;cursor:pointer;}
+        .chart-box {height:320px;}
+    </style>
+</head>
+<body>
+<div class="slide-wrap">
+    <div class="slide-container" id="slideContainer">
+        <!-- 第1页 封面 -->
+        <div class="slide cover">
+            <h1>校园商服观测站</h1>
+            <p>商铺规模与人员结构分析系统</p>
+            <div class="legend-box">
+                <p>A：0-20㎡ &nbsp;&nbsp; B：21-50㎡ &nbsp;&nbsp; C：51-100㎡ &nbsp;&nbsp; D：＞100㎡</p>
+                <p style="margin-top:8px">统计维度：业态、面积等级、全职人数、兼职人数</p>
+            </div>
+            <p style="margin-top:40px;font-size:14px;">← → 方向键 / 底部按钮切换页面</p>
+        </div>
+
+        <!-- 第2页 信息录入 -->
+        <div class="slide">
+            <h2 class="slide-title">新增商铺信息录入</h2>
+            <div class="grid-row">
+                <div class="card">
+                    <div class="form-item">
+                        <label>商铺名称</label>
+                        <input id="shopName" type="text" placeholder="例如：校园奶茶店">
+                    </div>
+                    <div class="form-item">
+                        <label>业态标签</label>
+                        <select id="shopType">
+                            <option value="餐饮">餐饮</option>
+                            <option value="零售">零售</option>
+                            <option value="生活服务">生活服务</option>
+                            <option value="其他">其他</option>
+                        </select>
+                    </div>
+                    <div class="form-item">
+                        <label>面积等级</label>
+                        <select id="areaLevel">
+                            <option value="A">A（0-20㎡）</option>
+                            <option value="B">B（21-50㎡）</option>
+                            <option value="C">C（51-100㎡）</option>
+                            <option value="D">D（＞100㎡）</option>
+                        </select>
+                    </div>
+                    <div class="form-item">
+                        <label>全职人数</label>
+                        <input id="fullTime" type="number" min="0" value="0">
+                    </div>
+                    <div class="form-item">
+                        <label>兼职人数</label>
+                        <input id="partTime" type="number" min="0" value="0">
+                    </div>
+                    <button class="btn" onclick="addShop()">提交新增商铺</button>
+                </div>
+                <div class="card">
+                    <h3>最近录入记录</h3>
+                    <div id="recentList"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 第3页 总览看板 -->
+        <div class="slide">
+            <h2 class="slide-title">数据总览看板</h2>
+            <div class="grid-3">
+                <div class="card stat-card">
+                    <div>商铺总数</div>
+                    <div class="num" id="totalShop">0</div>
+                </div>
+                <div class="card stat-card">
+                    <div>全职总人数</div>
+                    <div class="num" id="totalFull">0</div>
+                </div>
+                <div class="card stat-card">
+                    <div>兼职总人数</div>
+                    <div class="num" id="totalPart">0</div>
+                </div>
+            </div>
+            <div class="grid-row">
+                <div class="card chart-box">
+                    <canvas id="pieChart"></canvas>
+                </div>
+                <div class="card chart-box">
+                    <canvas id="barChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- 第4页 面积规模分析 -->
+        <div class="slide">
+            <h2 class="slide-title">商铺面积规模分析（ABCD分级）</h2>
+            <div class="card">
+                <table id="areaTable">
+                    <thead>
+                        <tr><th>面积等级</th><th>商铺数量</th><th>全职合计</th><th>兼职合计</th><th>总人员</th></tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <div class="card chart-box" style="margin-top:20px;">
+                <canvas id="areaStackChart"></canvas>
+            </div>
+        </div>
+
+        <!-- 第5页 业态结构分析 -->
+        <div class="slide">
+            <h2 class="slide-title">业态人员结构分析</h2>
+            <div class="card">
+                <table id="typeTable">
+                    <thead>
+                        <tr><th>业态</th><th>商铺数量</th><th>全职合计</th><th>兼职合计</th><th>总人员</th><th>单店平均人数</th></tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <div class="card chart-box" style="margin-top:20px;">
+                <canvas id="typeStackChart"></canvas>
+            </div>
+        </div>
+
+        <!-- 第6页 明细台账 -->
+        <div class="slide">
+            <h2 class="slide-title">全部商铺明细台账</h2>
+            <div class="card" style="height:calc(100% - 80px);overflow:auto;">
+                <table id="allTable">
+                    <thead>
+                        <tr><th>商铺名称</th><th>业态</th><th>面积等级</th><th>全职</th><th>兼职</th><th>操作</th></tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="control-bar">
+    <button class="btn" onclick="prevSlide()">上一页</button>
+    <div class="dot-group" id="dotGroup"></div>
+    <button class="btn" onclick="nextSlide()">下一页</button>
+</div>
+
+<script>
+    let currentSlide = 0;
+    const totalSlide = 6;
+    let shopList = JSON.parse(localStorage.getItem("shopData")) || [];
+    // 初始化示例数据
+    if(shopList.length === 0){
+        shopList = [
+            {name:"一号便利店",type:"零售",area:"B",full:2,part:1},
+            {name:"校园面馆",type:"餐饮",area:"C",full:3,part:2},
+            {name:"打印店",type:"生活服务",area:"A",full:1,part:0},
+            {name:"水果店",type:"零售",area:"B",full:2,part:2},
+            {name:"汉堡窗口",type:"餐饮",area:"A",full:1,part:3},
+            {name:"干洗店",type:"生活服务",area:"A",full:1,part:0},
+            {name:"超市",type:"零售",area:"D",full:5,part:4},
+            {name:"麻辣烫店",type:"餐饮",area:"C",full:4,part:2}
+        ];
+        saveData();
+    }
+    // 翻页
+    function renderDot(){
+        const wrap = document.getElementById("dotGroup");
+        wrap.innerHTML = "";
+        for(let i=0;i<totalSlide;i++){
+            const d = document.createElement("div");
+            d.className = "dot"+(i===currentSlide?" active":"");
+            d.onclick = ()=>gotoSlide(i);
+            wrap.appendChild(d);
+        }
+    }
+    function gotoSlide(idx){
+        currentSlide = idx;
+        document.getElementById("slideContainer").style.transform = `translateX(-${currentSlide*100}vw)`;
+        renderDot();
+        if(currentSlide>=2) refreshAll();
+    }
+    function nextSlide(){ if(currentSlide<totalSlide-1) gotoSlide(currentSlide+1); }
+    function prevSlide(){ if(currentSlide>0) gotoSlide(currentSlide-1); }
+    document.onkeydown = e=>{
+        if(e.key==="ArrowRight") nextSlide();
+        if(e.key==="ArrowLeft") prevSlide();
+    }
+    // 数据
+    function saveData(){ localStorage.setItem("shopData",JSON.stringify(shopList)); }
+    function addShop(){
+        const name = document.getElementById("shopName").value.trim();
+        const type = document.getElementById("shopType").value;
+        const area = document.getElementById("areaLevel").value;
+        const full = Number(document.getElementById("fullTime").value)||0;
+        const part = Number(document.getElementById("partTime").value)||0;
+        if(!name){ alert("请填写商铺名称");return; }
+        shopList.push({name,type,area,full,part});
+        saveData();
+        document.getElementById("shopName").value="";
+        document.getElementById("fullTime").value=0;
+        document.getElementById("partTime").value=0;
+        refreshAll();
+        alert("新增成功！");
+    }
+    function delShop(index){
+        shopList.splice(index,1);
+        saveData();
+        refreshAll();
+    }
+    function refreshAll(){
+        renderRecent();
+        renderTotal();
+        renderAreaTable();
+        renderTypeTable();
+        renderAllTable();
+        drawCharts();
+    }
+    function renderRecent(){
+        const box = document.getElementById("recentList");
+        const last5 = [...shopList].reverse().slice(0,5);
+        box.innerHTML = last5.map(s=>`<div style="padding:8px 0;border-bottom:1px solid #eee;">${s.name}｜${s.area}｜全职${s.full} 兼职${s.part}</div>`).join("");
+    }
+    function renderTotal(){
+        let f=0,p=0;
+        shopList.forEach(s=>{f+=s.full;p+=s.part;});
+        document.getElementById("totalShop").innerText = shopList.length;
+        document.getElementById("totalFull").innerText = f;
+        document.getElementById("totalPart").innerText = p;
+    }
+    function renderAllTable(){
+        const tb = document.querySelector("#allTable tbody");
+        tb.innerHTML = shopList.map((item,i)=>`
+            <tr>
+                <td>${item.name}</td>
+                <td>${item.type}</td>
+                <td>${item.area}</td>
+                <td>${item.full}</td>
+                <td>${item.part}</td>
+                <td><button class="del-btn" onclick="delShop(${i})">删除</button></td>
+            </tr>
+        `).join("");
+    }
+    function renderAreaTable(){
+        const group = {A:{c:0,f:0,p:0},B:{c:0,f:0,p:0},C:{c:0,f:0,p:0},D:{c:0,f:0,p:0}};
+        shopList.forEach(s=>{
+            group[s.area].c++;
+            group[s.area].f += s.full;
+            group[s.area].p += s.part;
+        })
+        const tb = document.querySelector("#areaTable tbody");
+        tb.innerHTML = Object.entries(group).map(([k,v])=>`
+            <tr>
+                <td>${k}</td>
+                <td>${v.c}</td>
+                <td>${v.f}</td>
+                <td>${v.p}</td>
+                <td>${v.f+v.p}</td>
+            </tr>
+        `).join("");
+    }
+    function renderTypeTable(){
+        const group = {};
+        shopList.forEach(s=>{
+            if(!group[s.type]) group[s.type]={c:0,f:0,p:0};
+            group[s.type].c++;
+            group[s.type].f += s.full;
+            group[s.type].p += s.part;
+        })
+        const tb = document.querySelector("#typeTable tbody");
+        tb.innerHTML = Object.entries(group).map(([k,v])=>{
+            const total = v.f+v.p;
+            const avg = (total/v.c).toFixed(1);
+            return `<tr><td>${k}</td><td>${v.c}</td><td>${v.f}</td><td>${v.p}</td><td>${total}</td><td>${avg}</td></tr>`;
+        }).join("");
+    }
+    let pieChart,barChart,areaStackChart,typeStackChart;
+    function drawCharts(){
+        const groupArea = {A:0,B:0,C:0,D:0};
+        shopList.forEach(s=>groupArea[s.area]++);
+        const areaData = [groupArea.A,groupArea.B,groupArea.C,groupArea.D];
+        const areaLabel = ["A(0-20㎡)","B(21-50㎡)","C(51-100㎡)","D(>100㎡)"];
+        let allFull=0,allPart=0;
+        shopList.forEach(s=>{allFull+=s.full;allPart+=s.part;})
+        const typeGroup = {};
+        shopList.forEach(s=>{
+            if(!typeGroup[s.type]) typeGroup={...typeGroup,[s.type]:{f:0,p:0}};
+            typeGroup[s.type].f += s.full;
+            typeGroup[s.type].p += s.part;
+        })
+        const tKeys = Object.keys(typeGroup);
+        const tF = tKeys.map(k=>typeGroup[k].f);
+        const tP = tKeys.map(k=>typeGroup[k].p);
+
+        if(pieChart) pieChart.destroy();
+        pieChart = new Chart(document.getElementById("pieChart"),{
+            type:"pie",
+            data:{labels:areaLabel,datasets:[{data:areaData,backgroundColor:["#3b82f6","#10b981","#f59e0b","#ef4444"]}]},
+            options:{responsive:true,maintainAspectRatio:false,plugins:{title:{display:true,text:"面积等级分布饼图"}}}
+        })
+        if(barChart) barChart.destroy();
+        barChart = new Chart(document.getElementById("barChart"),{
+            type:"bar",
+            data:{labels:["人员汇总"],datasets:[{label:"全职",data:[allFull],backgroundColor:"#3b82f6"},{label:"兼职",data:[allPart],backgroundColor:"#f59e0b"}]},
+            options:{responsive:true,maintainAspectRatio:false,plugins:{title:{display:true,text:"全职/兼职总人数对比"}}}
+        })
+        if(areaStackChart) areaStackChart.destroy();
+        areaStackChart = new Chart(document.getElementById("areaStackChart"),{
+            type:"bar",
+            data:{labels:areaLabel,datasets:[{label:"全职",data:[groupArea.A.f||0,groupArea.B.f||0,groupArea.C.f||0,groupArea.D.f||0],backgroundColor:"#3b82f6"},{label:"兼职",data:[groupArea.A.p||0,groupArea.B.p||0,groupArea.C.p||0,groupArea.D.p||0],backgroundColor:"#f59e0b"}]},
+            options:{responsive:true,maintainAspectRatio:false,scales:{x:{stacked:true},y:{stacked:true}},plugins:{title:{display:true,text:"各面积等级人员堆叠"}}}
+        })
+        if(typeStackChart) typeStackChart.destroy();
+        typeStackChart = new Chart(document.getElementById("typeStackChart"),{
+            type:"bar",
+            data:{labels:tKeys,datasets:[{label:"全职",data:tF,backgroundColor:"#3b82f6"},{label:"兼职",data:tP,backgroundColor:"#f59e0b"}]},
+            options:{responsive:true,maintainAspectRatio:false,scales:{x:{stacked:true},y:{stacked:true}},plugins:{title:{display:true,text:"各业态人员堆叠图"}}}
+        })
+    }
+    renderDot();
+    refreshAll();
+</script>
+</body>
+</html>
